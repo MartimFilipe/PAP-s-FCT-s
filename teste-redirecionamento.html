@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Teste de Redirecionamento</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 20px; max-width: 800px; margin: 0 auto; }
+    .test-section { margin: 20px 0; padding: 15px; border: 1px solid #ddd; border-radius: 5px; }
+    .success { background: #d4edda; border-color: #c3e6cb; }
+    .error { background: #f8d7da; border-color: #f5c6cb; }
+    .info { background: #d1ecf1; border-color: #bee5eb; }
+    button { padding: 10px 20px; margin: 5px; cursor: pointer; }
+    pre { background: #f4f4f4; padding: 10px; border-radius: 3px; overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <h1>🔍 Teste de Redirecionamento</h1>
+  
+  <div class="test-section">
+    <h2>1. Teste de Login e Redirecionamento</h2>
+    <button id="test-login">Testar Login</button>
+    <div id="test-results"></div>
+  </div>
+  
+  <div class="test-section">
+    <h2>2. Verificar Sessão Atual</h2>
+    <button id="check-session">Verificar Sessão</button>
+    <div id="session-results"></div>
+  </div>
+  
+  <div class="test-section">
+    <h2>3. Verificar Perfil</h2>
+    <button id="check-profile">Verificar Perfil</button>
+    <div id="profile-results"></div>
+  </div>
+
+  <script type="module">
+    import { loginCompleto, obterSessao, supabase } from './supabase-simple.js';
+    
+    const resultsDiv = document.getElementById('test-results');
+    const sessionDiv = document.getElementById('session-results');
+    const profileDiv = document.getElementById('profile-results');
+    
+    function addResult(container, message, type = 'info') {
+      const div = document.createElement('div');
+      div.className = `test-section ${type}`;
+      div.innerHTML = `<pre>${message}</pre>`;
+      container.appendChild(div);
+    }
+    
+    function clearResults(container) {
+      container.innerHTML = '';
+    }
+    
+    // Teste de login
+    document.getElementById('test-login').addEventListener('click', async () => {
+      clearResults(resultsDiv);
+      addResult(resultsDiv, '🚀 Iniciando teste de login...', 'info');
+      
+      try {
+        const resultado = await loginCompleto('professor@pap.local', 'prof123', 'professor');
+        
+        addResult(resultsDiv, `✅ Success: ${resultado.success}`, resultado.success ? 'success' : 'error');
+        addResult(resultsDiv, `👤 Role: ${resultado.role}`, 'info');
+        addResult(resultsDiv, `📋 Tipo do role: ${typeof resultado.role}`, 'info');
+        addResult(resultsDiv, `📋 Resultado completo:\n${JSON.stringify(resultado, null, 2)}`, 'info');
+        
+        if (resultado.success) {
+          addResult(resultsDiv, '🔄 Testando redirecionamento...', 'info');
+          
+          const role = String(resultado.role).trim();
+          addResult(resultsDiv, `🔄 Role normalizado: "${role}"`, 'info');
+          
+          let redirectUrl = null;
+          if (role === 'professor') {
+            redirectUrl = './index-professor.html';
+          } else if (role === 'aluno_inicial') {
+            redirectUrl = './index-aluno-inicial.html';
+          } else if (role === 'aluno_final') {
+            redirectUrl = './index-aluno-final.html';
+          }
+          
+          if (redirectUrl) {
+            addResult(resultsDiv, `✅ URL de redirecionamento: ${redirectUrl}`, 'success');
+            addResult(resultsDiv, '🚀 Executando redirecionamento em 2 segundos...', 'info');
+            
+            setTimeout(() => {
+              addResult(resultsDiv, `➡️ Redirecionando para: ${redirectUrl}`, 'success');
+              window.location.replace(redirectUrl);
+            }, 2000);
+          } else {
+            addResult(resultsDiv, `❌ Role não reconhecido: "${role}"`, 'error');
+          }
+        } else {
+          addResult(resultsDiv, `❌ Erro: ${resultado.error}`, 'error');
+        }
+      } catch (error) {
+        addResult(resultsDiv, `❌ Erro inesperado: ${error.message}`, 'error');
+        addResult(resultsDiv, `Stack: ${error.stack}`, 'error');
+      }
+    });
+    
+    // Verificar sessão
+    document.getElementById('check-session').addEventListener('click', async () => {
+      clearResults(sessionDiv);
+      addResult(sessionDiv, '🔍 Verificando sessão...', 'info');
+      
+      try {
+        const session = await obterSessao();
+        
+        if (session?.user) {
+          addResult(sessionDiv, `✅ Sessão encontrada!`, 'success');
+          addResult(sessionDiv, `👤 Email: ${session.user.email}`, 'info');
+          addResult(sessionDiv, `🆔 ID: ${session.user.id}`, 'info');
+          addResult(sessionDiv, `📋 Sessão completa:\n${JSON.stringify(session, null, 2)}`, 'info');
+        } else {
+          addResult(sessionDiv, '❌ Nenhuma sessão encontrada', 'error');
+        }
+      } catch (error) {
+        addResult(sessionDiv, `❌ Erro: ${error.message}`, 'error');
+      }
+    });
+    
+    // Verificar perfil
+    document.getElementById('check-profile').addEventListener('click', async () => {
+      clearResults(profileDiv);
+      addResult(profileDiv, '🔍 Verificando perfil...', 'info');
+      
+      try {
+        const session = await obterSessao();
+        
+        if (!session?.user) {
+          addResult(profileDiv, '❌ Nenhuma sessão encontrada. Faça login primeiro.', 'error');
+          return;
+        }
+        
+        const { data: profileData, error: profileError } = await supabase
+          .from('profiles')
+          .select('*')
+          .eq('id', session.user.id)
+          .single();
+        
+        if (profileError) {
+          addResult(profileDiv, `❌ Erro ao obter perfil: ${profileError.message}`, 'error');
+          addResult(profileDiv, `Código: ${profileError.code}`, 'error');
+          addResult(profileDiv, `Detalhes: ${JSON.stringify(profileError, null, 2)}`, 'error');
+        } else if (profileData) {
+          addResult(profileDiv, `✅ Perfil encontrado!`, 'success');
+          addResult(profileDiv, `👤 Nome: ${profileData.nome}`, 'info');
+          addResult(profileDiv, `📧 Email: ${profileData.email}`, 'info');
+          addResult(profileDiv, `🎭 Role: ${profileData.role}`, 'info');
+          addResult(profileDiv, `📋 Tipo do role: ${typeof profileData.role}`, 'info');
+          addResult(profileDiv, `📋 Perfil completo:\n${JSON.stringify(profileData, null, 2)}`, 'info');
+        } else {
+          addResult(profileDiv, '❌ Perfil não encontrado', 'error');
+        }
+      } catch (error) {
+        addResult(profileDiv, `❌ Erro: ${error.message}`, 'error');
+      }
+    });
+  </script>
+</body>
+</html>
+

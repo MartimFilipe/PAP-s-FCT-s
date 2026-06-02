@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="pt">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PAP & FCT Archive • Aluno Inicial</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"
+    integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+  <link rel="stylesheet" href="styles.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "@supabase/supabase-js": "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm"
+      }
+    }
+  </script>
+  <script type="module">
+    import { obterSessao, supabase } from './supabase-simple.js';
+
+    (async function () {
+      try {
+        // Aguardar um pouco para garantir que a sessão está estabelecida
+        await new Promise(resolve => setTimeout(resolve, 300));
+
+        console.log('🔍 Verificando sessão...');
+        const session = await obterSessao();
+
+        if (!session?.user) {
+          console.log('❌ Nenhuma sessão encontrada, redirecionando para login...');
+          window.location.replace('./login.html');
+          return;
+        }
+
+        console.log('✅ Sessão encontrada:', session.user.email);
+        console.log('🔍 Verificando role...');
+
+        const { data: profileData, error: profileError } = await supabase
+          .from('profiles')
+          .select('role')
+          .eq('id', session.user.id)
+          .single();
+
+        if (profileError || !profileData) {
+          console.error('❌ Erro ao obter dados do perfil:', profileError);
+
+          // Se o erro for "não encontrado", o perfil não existe
+          if (profileError?.code === 'PGRST116' || profileError?.message?.includes('No rows')) {
+            alert('❌ Perfil não encontrado!\n\nO utilizador existe no Auth mas não tem perfil na base de dados.\n\nExecute o script SQL: CRIAR-UTILIZADORES-COMPLETO.sql\n\nOu crie o perfil manualmente no Supabase Dashboard.');
+            window.location.replace('./login.html');
+            return;
+          }
+
+          // Tentar novamente após um delay
+          await new Promise(resolve => setTimeout(resolve, 500));
+          const { data: retryProfile, error: retryError } = await supabase
+            .from('profiles')
+            .select('role')
+            .eq('id', session.user.id)
+            .single();
+
+          if (retryError || !retryProfile) {
+            console.error('❌ Erro ao obter perfil após retry:', retryError);
+            if (retryError?.code === 'PGRST116' || retryError?.message?.includes('No rows')) {
+              alert('❌ Perfil não encontrado!\n\nExecute o script SQL: CRIAR-UTILIZADORES-COMPLETO.sql');
+            }
+            window.location.replace('./login.html');
+            return;
+          }
+
+          if (retryProfile.role !== 'aluno_inicial') {
+            console.warn('⚠️ Role incorreto:', retryProfile.role, 'esperado: aluno_inicial');
+            alert(`❌ Acesso negado!\n\nO utilizador tem role: ${retryProfile.role}\nEsperado: aluno_inicial\n\nContacte um administrador para alterar o role.`);
+            window.location.replace('./login.html');
+            return;
+          }
+
+          console.log('✅ Acesso autorizado como aluno inicial (após retry)');
+          return;
+        }
+
+        if (profileData.role !== 'aluno_inicial') {
+          console.warn('⚠️ Role incorreto:', profileData.role, 'esperado: aluno_inicial');
+          alert(`❌ Acesso negado!\n\nO utilizador tem role: ${profileData.role}\nEsperado: aluno_inicial\n\nContacte um administrador para alterar o role.`);
+          window.location.replace('./login.html');
+          return;
+        }
+
+        console.log('✅ Acesso autorizado como aluno inicial');
+      } catch (error) {
+        console.error('❌ Erro na verificação de autenticação:', error);
+        window.location.replace('./login.html');
+      }
+    })();
+  </script>
+</head>
+
+<body>
+  <header class="site-header">
+    <div class="container header-inner d-flex align-items-center justify-content-between py-2">
+      <div class="d-flex align-items-center gap-3">
+        <img src="logo-escola.png" alt="Logo Escola" style="height: 65px; width: auto; object-fit: contain;">
+      </div>
+      <nav class="nav nav-pills flex-grow-1 px-3">
+        <a class="nav-link" href="#/" data-link>Início</a>
+        <a class="nav-link" href="#/fcts" data-link>FCT's</a>
+        <a class="nav-link" href="#/docs" data-link>Documentos</a>
+      </nav>
+      <div id="auth-area" class="d-flex align-items-center gap-2 ms-auto">
+        <span id="email-badge" class="text-muted small me-2"></span>
+        <button id="logout-btn" class="btn btn-sm btn-outline-secondary">Sair</button>
+        <span id="role-badge" class="badge text-bg-secondary">Aluno inicial</span>
+      </div>
+    </div>
+  </header>
+  <main id="app" class="container app">
+    <div class="text-center py-5">
+      <div class="spinner-border text-primary" role="status">
+        <span class="visually-hidden">A carregar...</span>
+      </div>
+      <p class="mt-3 text-muted">A carregar aplicação...</p>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="container footer-inner"><span>© <span id="year"></span> PAP & FCT Archive</span><span
+        class="muted">Martim Filipe</span></div>
+  </footer>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+    integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz"
+    crossorigin="anonymous"></script>
+  <script src="app.js" type="module"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const logoutBtn = document.getElementById('logout-btn');
+      if (logoutBtn) {
+        // Remover event listeners anteriores clonando o botão
+        const newLogoutBtn = logoutBtn.cloneNode(true);
+        logoutBtn.parentNode.replaceChild(newLogoutBtn, logoutBtn);
+
+        // Adicionar o event listener correto
+        newLogoutBtn.addEventListener('click', async (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          try {
+            const { logout } = await import('./supabase-simple.js');
+            await logout();
+          } catch (error) {
+            console.error('Erro no logout:', error);
+          }
+          // Limpar tudo e redirecionar
+          localStorage.clear();
+          sessionStorage.clear();
+          location.replace('./login.html');
+        });
+      }
+      if (!location.hash) { location.hash = '/fcts'; }
+    });
+  </script>
+</body>
+
+</html>

@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Teste de Redirecionamento Simples</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 20px; max-width: 600px; margin: 0 auto; }
+    button { padding: 10px 20px; margin: 5px; cursor: pointer; font-size: 16px; }
+    .log { background: #f4f4f4; padding: 10px; margin: 10px 0; border-radius: 5px; font-family: monospace; white-space: pre-wrap; }
+    .success { background: #d4edda; }
+    .error { background: #f8d7da; }
+    .info { background: #d1ecf1; }
+  </style>
+</head>
+<body>
+  <h1>🧪 Teste de Redirecionamento Simples</h1>
+  
+  <div>
+    <h2>Teste 1: Redirecionamento Direto</h2>
+    <button onclick="testRedirect1()">Testar location.replace</button>
+    <button onclick="testRedirect2()">Testar location.href</button>
+    <button onclick="testRedirect3()">Testar location.assign</button>
+  </div>
+  
+  <div>
+    <h2>Teste 2: Redirecionamento com Role</h2>
+    <button onclick="testRoleRedirect('professor')">Redirecionar como Professor</button>
+    <button onclick="testRoleRedirect('aluno_inicial')">Redirecionar como Aluno Inicial</button>
+    <button onclick="testRoleRedirect('aluno_final')">Redirecionar como Aluno Final</button>
+  </div>
+  
+  <div>
+    <h2>Teste 3: Verificar URLs</h2>
+    <button onclick="checkUrls()">Verificar URLs das Páginas</button>
+  </div>
+  
+  <div id="logs"></div>
+
+  <script>
+    function addLog(message, type = 'info') {
+      const logs = document.getElementById('logs');
+      const div = document.createElement('div');
+      div.className = `log ${type}`;
+      div.textContent = new Date().toLocaleTimeString() + ' - ' + message;
+      logs.appendChild(div);
+      console.log(message);
+    }
+    
+    function clearLogs() {
+      document.getElementById('logs').innerHTML = '';
+    }
+    
+    function testRedirect1() {
+      clearLogs();
+      addLog('🔄 Testando location.replace...', 'info');
+      addLog('➡️ Redirecionando para: ./index-professor.html', 'info');
+      try {
+        window.location.replace('./index-professor.html');
+        addLog('✅ location.replace executado', 'success');
+      } catch (error) {
+        addLog('❌ Erro: ' + error.message, 'error');
+      }
+    }
+    
+    function testRedirect2() {
+      clearLogs();
+      addLog('🔄 Testando location.href...', 'info');
+      addLog('➡️ Redirecionando para: ./index-professor.html', 'info');
+      try {
+        window.location.href = './index-professor.html';
+        addLog('✅ location.href executado', 'success');
+      } catch (error) {
+        addLog('❌ Erro: ' + error.message, 'error');
+      }
+    }
+    
+    function testRedirect3() {
+      clearLogs();
+      addLog('🔄 Testando location.assign...', 'info');
+      addLog('➡️ Redirecionando para: ./index-professor.html', 'info');
+      try {
+        window.location.assign('./index-professor.html');
+        addLog('✅ location.assign executado', 'success');
+      } catch (error) {
+        addLog('❌ Erro: ' + error.message, 'error');
+      }
+    }
+    
+    function testRoleRedirect(role) {
+      clearLogs();
+      addLog('🔄 Testando redirecionamento com role: ' + role, 'info');
+      
+      const redirectMap = {
+        'professor': './index-professor.html',
+        'aluno_inicial': './index-aluno-inicial.html',
+        'aluno_final': './index-aluno-final.html'
+      };
+      
+      const redirectUrl = redirectMap[role];
+      addLog('🔍 URL encontrada: ' + redirectUrl, 'info');
+      
+      if (!redirectUrl) {
+        addLog('❌ Role não reconhecido: ' + role, 'error');
+        return;
+      }
+      
+      addLog('➡️ Redirecionando para: ' + redirectUrl, 'info');
+      
+      try {
+        window.location.replace(redirectUrl);
+        addLog('✅ Redirecionamento executado', 'success');
+      } catch (error) {
+        addLog('❌ Erro: ' + error.message, 'error');
+      }
+    }
+    
+    function checkUrls() {
+      clearLogs();
+      addLog('🔍 Verificando URLs...', 'info');
+      addLog('📍 URL atual: ' + window.location.href, 'info');
+      addLog('📍 Pathname: ' + window.location.pathname, 'info');
+      addLog('📍 Base URL: ' + window.location.origin, 'info');
+      
+      const urls = [
+        './index-professor.html',
+        './index-aluno-inicial.html',
+        './index-aluno-final.html'
+      ];
+      
+      urls.forEach(url => {
+        const fullUrl = new URL(url, window.location.href).href;
+        addLog('🔗 ' + url + ' → ' + fullUrl, 'info');
+      });
+    }
+    
+    // Verificar ao carregar
+    window.addEventListener('load', () => {
+      addLog('✅ Página carregada', 'success');
+      addLog('📍 URL atual: ' + window.location.href, 'info');
+    });
+  </script>
+</body>
+</html>
+

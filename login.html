@@ -1,0 +1,543 @@
+<!doctype html>
+<html lang="pt">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Login • PAP & FCT Archive</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"
+    integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+  <link rel="stylesheet" href="styles.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "@supabase/supabase-js": "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm"
+      }
+    }
+  </script>
+  <style>
+    body {
+      min-height: 100vh;
+      background: linear-gradient(135deg, #f3f4f6, #fee2e2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .login-card {
+      width: 100%;
+      max-width: 420px;
+      backdrop-filter: blur(6px);
+      margin-top: 60px;
+    }
+
+    .login-logo-container {
+      text-align: center;
+      margin-top: 20px;
+      margin-bottom: 20px;
+    }
+
+    .login-logo-container img {
+      max-width: 300px;
+      /* Aumentado de 240px */
+      height: auto;
+      background: white;
+      padding: 25px;
+      /* Aumentado de 15px */
+      border-radius: 12px;
+      box-shadow: 0 8px 25px rgba(0, 0, 0, 0.06);
+      object-fit: contain;
+    }
+
+    #debug-info {
+      position: fixed;
+      bottom: 10px;
+      right: 10px;
+      background: rgba(0, 0, 0, 0.8);
+      color: white;
+      padding: 10px;
+      border-radius: 5px;
+      font-size: 11px;
+      max-width: 300px;
+      z-index: 10000;
+      display: none;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container px-3">
+    <div class="card shadow login-card mx-auto">
+      <div class="login-logo-container">
+        <img src="logo-escola.png" alt="Logótipo do Agrupamento de Escolas Dr. Ginestal Machado">
+      </div>
+      <div class="card-body p-4 pt-3">
+        <h3 class="text-center mb-3">Iniciar sessão</h3>
+        <form id="login-form" class="vstack gap-3" onsubmit="return false;" novalidate>
+          <div>
+            <label class="form-label">Email</label>
+            <input name="email" id="email" type="email" class="form-control" placeholder="exemplo@pap.local" required />
+          </div>
+          <div>
+            <label class="form-label">Palavra‑passe</label>
+            <input name="senha" id="senha" type="password" class="form-control" placeholder="••••••" required />
+          </div>
+          <button class="btn btn-primary w-100" type="button" id="login-btn">Entrar</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div id="debug-info"></div>
+
+  <script type="module">
+    // Log imediato para verificar se o script está a executar
+    console.log('🚀 Script de login iniciado');
+
+    // Verificar se o módulo carrega
+    let moduleLoaded = false;
+    let loginCompleto, obterSessao, supabase;
+
+    // Carregar módulo de forma assíncrona
+    (async () => {
+      try {
+        console.log('🔄 Carregando módulo supabase-simple.js...');
+        // Forçar reload do módulo adicionando timestamp (evitar cache)
+        const timestamp = new Date().getTime();
+        const module = await import(`./supabase-simple.js?v=${timestamp}`);
+        loginCompleto = module.loginCompleto;
+        obterSessao = module.obterSessao;
+        supabase = module.supabase;
+        moduleLoaded = true;
+        console.log('✅ Módulo supabase-simple.js carregado com sucesso (versão:', timestamp, ')');
+
+        // Verificar se admin está disponível
+        if (module.supabase) {
+          console.log('✅ Supabase client carregado');
+        }
+
+        // Inicializar quando o módulo estiver carregado e o DOM estiver pronto
+        const initialize = () => {
+          if (document.readyState === 'complete' || document.readyState === 'interactive') {
+            setTimeout(init, 100);
+          } else {
+            document.addEventListener('DOMContentLoaded', () => setTimeout(init, 100));
+          }
+        };
+        initialize();
+      } catch (error) {
+        console.error('❌ ERRO AO CARREGAR MÓDULO:', error);
+        console.error('❌ Stack:', error.stack);
+        alert('❌ Erro ao carregar módulo de autenticação. Verifique a consola para mais detalhes.\n\nErro: ' + error.message);
+      }
+    })();
+
+    // Sistema de debug completo
+    const debugInfo = document.getElementById('debug-info');
+    let debugLogs = [];
+
+    function addDebugLog(message, type = 'info') {
+      const timestamp = new Date().toLocaleTimeString();
+      const log = `[${timestamp}] ${message}`;
+      debugLogs.push({ time: timestamp, message, type });
+      console.log(log);
+
+      // Atualizar debug info
+      if (debugLogs.length > 10) debugLogs.shift();
+      if (debugInfo) {
+        debugInfo.innerHTML = debugLogs.slice(-5).map(l => `${l.message}`).join('<br>');
+        // debugInfo.style.display = 'block';
+      }
+    }
+
+    // Elemento para mostrar mensagens
+    let messageElement = null;
+
+    function showMessage(message, type = 'error') {
+      addDebugLog(`Mensagem: ${message}`, type);
+
+      if (!messageElement) {
+        messageElement = document.createElement('div');
+        messageElement.className = 'alert alert-dismissible fade show';
+        messageElement.style.position = 'fixed';
+        messageElement.style.top = '20px';
+        messageElement.style.right = '20px';
+        messageElement.style.zIndex = '9999';
+        messageElement.style.maxWidth = '400px';
+        document.body.appendChild(messageElement);
+      }
+
+      messageElement.className = `alert alert-${type === 'error' ? 'danger' : 'success'} alert-dismissible fade show`;
+      messageElement.innerHTML = `
+        <div>${message}</div>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+      `;
+
+      setTimeout(() => {
+        if (messageElement) {
+          messageElement.remove();
+          messageElement = null;
+        }
+      }, 5000);
+    }
+
+    // Verificar sessão existente ao carregar a página
+    async function checkSessionAndRedirect() {
+      try {
+        addDebugLog('🔍 Verificando sessão existente...', 'info');
+        const session = await obterSessao();
+
+        if (session?.user) {
+          addDebugLog(`✅ Sessão encontrada: ${session.user.email}`, 'success');
+
+          const { data: profileData, error: profileError } = await supabase
+            .from('profiles')
+            .select('role')
+            .eq('id', session.user.id)
+            .single();
+
+          if (profileError || !profileData) {
+            addDebugLog(`⚠️ Perfil não encontrado: ${profileError?.message || 'Sem dados'}`, 'error');
+            return;
+          }
+
+          addDebugLog(`✅ Perfil encontrado, role: ${profileData.role}`, 'success');
+          redirectByRole(profileData.role);
+        } else {
+          addDebugLog('ℹ️ Nenhuma sessão ativa', 'info');
+        }
+      } catch (error) {
+        addDebugLog(`❌ Erro ao verificar sessão: ${error.message}`, 'error');
+        console.error('❌ Erro ao verificar sessão:', error);
+      }
+    }
+
+    // Função para redirecionar baseado no role - VERSÃO FORÇADA COM DEBUG
+    function redirectByRole(role) {
+      addDebugLog('🔄 ===== INICIANDO REDIRECIONAMENTO =====', 'info');
+
+      const roleStr = String(role).trim();
+      addDebugLog(`🎭 Role recebido: "${roleStr}" (tipo: ${typeof roleStr})`, 'info');
+
+      const redirectMap = {
+        'admin': './index-admin.html',
+        'professor': './index-professor.html',
+        'aluno': './index-aluno-final.html',
+        'aluno_inicial': './index-aluno-inicial.html',
+        'aluno_final': './index-aluno-final.html'
+      };
+
+      const redirectUrl = redirectMap[roleStr];
+      addDebugLog(`🔍 URL de redirecionamento: ${redirectUrl || 'NÃO ENCONTRADA'}`, redirectUrl ? 'success' : 'error');
+
+      if (!redirectUrl) {
+        addDebugLog(`❌ Role não reconhecido: "${roleStr}"`, 'error');
+        addDebugLog(`❌ Valores possíveis: ${Object.keys(redirectMap).join(', ')}`, 'error');
+        showMessage(`❌ Role não reconhecido: "${roleStr}"`);
+        return;
+      }
+
+      // Verificar se a URL é válida
+      try {
+        const testUrl = new URL(redirectUrl, window.location.href);
+        addDebugLog(`✅ URL válida: ${testUrl.href}`, 'success');
+      } catch (error) {
+        addDebugLog(`❌ URL inválida: ${error.message}`, 'error');
+      }
+
+      addDebugLog(`➡️ Redirecionando para: ${redirectUrl}`, 'info');
+
+      // Método 1: location.replace (preferido)
+      try {
+        addDebugLog('🔄 Tentando método 1: location.replace...', 'info');
+        window.location.replace(redirectUrl);
+        addDebugLog('✅ Método 1 executado: location.replace', 'success');
+      } catch (error) {
+        addDebugLog(`❌ Erro no método 1: ${error.message}`, 'error');
+        console.error('❌ Erro no método 1:', error);
+      }
+
+      // Método 2: location.href (fallback imediato)
+      setTimeout(() => {
+        const currentUrl = window.location.href;
+        addDebugLog(`🔍 Verificando URL atual: ${currentUrl}`, 'info');
+
+        if (currentUrl.includes('login.html')) {
+          addDebugLog('⚠️ Método 1 falhou, tentando método 2...', 'error');
+          try {
+            window.location.href = redirectUrl;
+            addDebugLog('✅ Método 2 executado: location.href', 'success');
+          } catch (error) {
+            addDebugLog(`❌ Erro no método 2: ${error.message}`, 'error');
+            console.error('❌ Erro no método 2:', error);
+          }
+        } else {
+          addDebugLog('✅ Redirecionamento bem-sucedido!', 'success');
+        }
+      }, 200);
+
+      // Método 3: location.assign (fallback final)
+      setTimeout(() => {
+        const currentUrl = window.location.href;
+        if (currentUrl.includes('login.html')) {
+          addDebugLog('⚠️ Método 2 falhou, tentando método 3...', 'error');
+          try {
+            window.location.assign(redirectUrl);
+            addDebugLog('✅ Método 3 executado: location.assign', 'success');
+          } catch (error) {
+            addDebugLog(`❌ Erro no método 3: ${error.message}`, 'error');
+            console.error('❌ Erro no método 3:', error);
+            showMessage('❌ Erro ao redirecionar. Por favor, navegue manualmente.');
+          }
+        }
+      }, 500);
+    }
+
+    // Processar formulário de login
+    async function processarLogin() {
+      addDebugLog('🔐 ===== INICIANDO PROCESSO DE LOGIN =====', 'info');
+
+      // Verificar se o módulo foi carregado
+      if (!moduleLoaded || !loginCompleto) {
+        addDebugLog('❌ Módulo não carregado!', 'error');
+        showMessage('❌ Erro: Módulo de autenticação não carregado. Recarregue a página.');
+        return;
+      }
+
+      // Obter valores diretamente dos campos
+      const emailEl = document.getElementById('email');
+      const senhaEl = document.getElementById('senha');
+
+      if (!emailEl || !senhaEl) {
+        addDebugLog('❌ Campos do formulário não encontrados!', 'error');
+        showMessage('❌ Erro: Campos do formulário não encontrados.');
+        return;
+      }
+
+      const email = emailEl.value;
+      const senha = senhaEl.value;
+
+      addDebugLog(`📋 Dados obtidos: email="${email}", senha="***"`, 'info');
+
+      const data = { email, senha };
+
+      const submitBtn = document.getElementById('login-btn');
+      if (!submitBtn) {
+        addDebugLog('❌ Botão não encontrado!', 'error');
+        showMessage('❌ Erro: Botão não encontrado.');
+        return;
+      }
+
+      const originalText = submitBtn.textContent;
+      submitBtn.textContent = 'A entrar...';
+      submitBtn.disabled = true;
+
+      try {
+        // Validar campos
+        if (!data.email || !data.senha) {
+          addDebugLog('❌ Campos não preenchidos', 'error');
+          showMessage('❌ Por favor, preencha todos os campos');
+          submitBtn.textContent = originalText;
+          submitBtn.disabled = false;
+          return;
+        }
+
+        addDebugLog('✅ Campos validados', 'success');
+
+        // Debug: mostrar valores antes de chamar loginCompleto
+        addDebugLog(`📧 Email a enviar: "${data.email}"`, 'info');
+        addDebugLog(`📧 Tipo de email: ${typeof data.email}`, 'info');
+        addDebugLog(`📧 Email normalizado: "${data.email.trim().toLowerCase()}"`, 'info');
+
+        // Fazer login
+        addDebugLog('🔄 Chamando loginCompleto...', 'info');
+        const resultado = await loginCompleto(data.email, data.senha);
+
+        addDebugLog(`📋 Resultado recebido: success=${resultado.success}`, resultado.success ? 'success' : 'error');
+
+        if (!resultado.success) {
+          addDebugLog(`❌ Login falhou: ${resultado.error}`, 'error');
+          showMessage(`❌ ${resultado.error}`);
+          submitBtn.textContent = originalText;
+          submitBtn.disabled = false;
+          return;
+        }
+
+        // Login bem-sucedido
+        addDebugLog('✅ ===== LOGIN BEM-SUCEDIDO =====', 'success');
+        addDebugLog(`👤 Utilizador: ${resultado.user?.email}`, 'success');
+        addDebugLog(`🎭 Role: ${resultado.role}`, 'success');
+        addDebugLog(`📋 Tipo do role: ${typeof resultado.role}`, 'info');
+
+        // Verificar se o role existe
+        if (!resultado.role) {
+          addDebugLog('❌ ERRO CRÍTICO: Role não encontrado no resultado!', 'error');
+          addDebugLog(`❌ Resultado completo: ${JSON.stringify(resultado, null, 2)}`, 'error');
+          showMessage('❌ Erro: Role não encontrado. Contacte o administrador.');
+          submitBtn.textContent = originalText;
+          submitBtn.disabled = false;
+          return;
+        }
+
+        showMessage('✅ Login bem-sucedido! A redirecionar...', 'success');
+
+        // Aguardar um pouco antes de redirecionar
+        addDebugLog('⏳ Aguardando 500ms antes de redirecionar...', 'info');
+        await new Promise(resolve => setTimeout(resolve, 500));
+
+        // Redirecionar
+        addDebugLog('🚀 Executando redirecionamento...', 'info');
+        redirectByRole(resultado.role);
+
+        // Verificar se redirecionou após 2 segundos
+        setTimeout(() => {
+          const currentUrl = window.location.href;
+          if (currentUrl.includes('login.html')) {
+            addDebugLog('❌ REDIRECIONAMENTO FALHOU!', 'error');
+            addDebugLog(`❌ Ainda na página: ${currentUrl}`, 'error');
+            showMessage('⚠️ Redirecionamento falhou. Verifique a consola para mais detalhes.');
+            submitBtn.textContent = originalText;
+            submitBtn.disabled = false;
+          }
+        }, 2000);
+
+      } catch (error) {
+        addDebugLog(`❌ Erro inesperado: ${error.message}`, 'error');
+        addDebugLog(`❌ Stack: ${error.stack}`, 'error');
+        showMessage(`❌ Erro inesperado: ${error.message}`);
+        submitBtn.textContent = originalText;
+        submitBtn.disabled = false;
+      }
+    }
+
+    // Tornar a função global para o onclick do botão
+    window.processarLogin = processarLogin;
+
+    // Função de inicialização
+    function init() {
+      addDebugLog('✅ Página carregada', 'success');
+      addDebugLog(`📍 URL atual: ${window.location.href}`, 'info');
+      addDebugLog(`📦 Módulo carregado: ${moduleLoaded ? 'SIM' : 'NÃO'}`, moduleLoaded ? 'success' : 'error');
+
+      // Verificar sessão ao carregar (apenas se o módulo foi carregado)
+      if (moduleLoaded && obterSessao) {
+        checkSessionAndRedirect();
+      } else {
+        addDebugLog('⚠️ Não é possível verificar sessão: módulo não carregado', 'error');
+      }
+
+      // Adicionar listener ao botão - MÚLTIPLOS MÉTODOS
+      const loginBtn = document.getElementById('login-btn');
+      if (loginBtn) {
+        // Método 1: addEventListener
+        const clickHandler = (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+          addDebugLog('🖱️ Botão clicado (addEventListener)!', 'info');
+          console.log('🖱️ Botão clicado!', e);
+          processarLogin();
+          return false;
+        };
+
+        // Remover listeners anteriores
+        loginBtn.removeEventListener('click', clickHandler);
+        loginBtn.onclick = null;
+
+        // Adicionar novo listener
+        loginBtn.addEventListener('click', clickHandler);
+
+        // Método 2: onclick (fallback)
+        loginBtn.onclick = (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+          addDebugLog('🖱️ Botão clicado (onclick)!', 'info');
+          console.log('🖱️ Botão clicado (onclick)!', e);
+          processarLogin();
+          return false;
+        };
+
+        addDebugLog('✅ Listeners do botão adicionados (addEventListener + onclick)', 'success');
+        console.log('✅ Botão configurado:', loginBtn);
+      } else {
+        addDebugLog('❌ Botão não encontrado!', 'error');
+        console.error('❌ Botão não encontrado!');
+      }
+
+      // Adicionar listener ao formulário (prevenir submit tradicional)
+      const loginForm = document.getElementById('login-form');
+      if (loginForm) {
+        loginForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          addDebugLog('🛑 Submit do formulário bloqueado', 'info');
+          processarLogin();
+          return false;
+        });
+        addDebugLog('✅ Listener do formulário adicionado', 'success');
+      } else {
+        addDebugLog('❌ Formulário não encontrado!', 'error');
+      }
+
+      // Adicionar listener para Enter nos campos
+      ['email', 'senha'].forEach(id => {
+        const field = document.getElementById(id);
+        if (field) {
+          field.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              addDebugLog(`⌨️ Enter pressionado no campo: ${id}`, 'info');
+              processarLogin();
+            }
+          });
+        }
+      });
+
+      // Verificar se os ficheiros de destino existem
+      addDebugLog('🔍 Verificando ficheiros de destino...', 'info');
+      const targetFiles = ['./index-professor.html', './index-aluno-inicial.html', './index-aluno-final.html'];
+      targetFiles.forEach(async (file) => {
+        try {
+          const response = await fetch(file, { method: 'HEAD' });
+          if (response.ok) {
+            addDebugLog(`✅ Ficheiro existe: ${file}`, 'success');
+          } else {
+            addDebugLog(`❌ Ficheiro não encontrado: ${file} (status: ${response.status})`, 'error');
+          }
+        } catch (error) {
+          addDebugLog(`⚠️ Erro ao verificar ${file}: ${error.message}`, 'error');
+        }
+      });
+    }
+
+    // Adicionar event listeners quando o DOM estiver pronto
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', () => {
+        if (moduleLoaded) {
+          init();
+        }
+      });
+    } else {
+      // DOM já está pronto, mas esperar pelo módulo
+      // (o init será chamado quando o módulo carregar)
+    }
+
+    // Capturar erros globais
+    window.addEventListener('error', (event) => {
+      addDebugLog(`❌ Erro global: ${event.message} em ${event.filename}:${event.lineno}`, 'error');
+      console.error('❌ Erro global:', event);
+    });
+
+    // Capturar promessas rejeitadas
+    window.addEventListener('unhandledrejection', (event) => {
+      addDebugLog(`❌ Promessa rejeitada: ${event.reason}`, 'error');
+      console.error('❌ Promessa rejeitada:', event.reason);
+    });
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+    integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz"
+    crossorigin="anonymous"></script>
+</body>
+
+</html>

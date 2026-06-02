@@ -1,0 +1,17 @@
+{
+  "name": "pap-fct-archive",
+  "version": "1.0.0",
+  "description": "Portal para consulta de PAPs e FCTs com Supabase",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.39.0"
+  },
+  "devDependencies": {
+    "vite": "^5.0.0"
+  }
+}

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8">
+  <title>Teste Login Admin</title>
+</head>
+<body>
+  <h1>Teste de Login Admin</h1>
+  <button id="test-btn">Testar Mapeamento</button>
+  <pre id="output"></pre>
+  
+  <script type="module">
+    // Importar o módulo
+    import { supabase } from './supabase-simple.js';
+    
+    // Testar mapeamento diretamente
+    const CREDENCIAIS = {
+      'admin@pap.local': { senha: 'admin123', role: 'admin', nome: 'Admin' },
+      'professor@pap.local': { senha: 'prof123', role: 'professor', nome: 'Professor/a' },
+      'aluno.inicial@pap.local': { senha: 'inic123', role: 'aluno_inicial', nome: 'Aluno Inicial' },
+      'aluno.final@pap.local': { senha: 'final123', role: 'aluno_final', nome: 'Aluno Final' }
+    };
+    
+    document.getElementById('test-btn').addEventListener('click', async () => {
+      const output = document.getElementById('output');
+      output.textContent = 'Testando...\n\n';
+      
+      const email = 'admin@pap.local';
+      const emailNormalizado = email.trim().toLowerCase();
+      
+      let log = `Email: ${email}\n`;
+      log += `Email normalizado: ${emailNormalizado}\n`;
+      log += `Chaves disponíveis: ${Object.keys(CREDENCIAIS).join(', ')}\n\n`;
+      
+      log += `CREDENCIAIS['admin@pap.local']: ${JSON.stringify(CREDENCIAIS['admin@pap.local'])}\n`;
+      log += `CREDENCIAIS[emailNormalizado]: ${JSON.stringify(CREDENCIAIS[emailNormalizado])}\n\n`;
+      
+      log += `hasOwnProperty: ${CREDENCIAIS.hasOwnProperty(emailNormalizado)}\n`;
+      log += `in operator: ${emailNormalizado in CREDENCIAIS}\n\n`;
+      
+      // Testar login
+      try {
+        log += 'Tentando fazer login no Supabase...\n';
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email: emailNormalizado,
+          password: 'admin123'
+        });
+        
+        if (error) {
+          log += `❌ Erro: ${error.message}\n`;
+          if (error.message.includes('Invalid login credentials')) {
+            log += '\n⚠️ O utilizador não existe no Supabase Auth!\n';
+            log += 'Crie o utilizador no Dashboard: Authentication > Users > Add user\n';
+          }
+        } else {
+          log += `✅ Login bem-sucedido!\n`;
+          log += `User ID: ${data.user?.id}\n`;
+          log += `Email: ${data.user?.email}\n`;
+        }
+      } catch (e) {
+        log += `❌ Exceção: ${e.message}\n`;
+      }
+      
+      output.textContent = log;
+    });
+  </script>
+</body>
+</html>
+

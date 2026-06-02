@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Instalação Supabase • PAP & FCT Archive</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    body { background: #f8f9fa; padding: 20px; }
+    .step { margin: 15px 0; padding: 15px; border-left: 4px solid #007bff; background: #f8f9fa; }
+    .step.completed { border-left-color: #28a745; background: #d4edda; }
+    .step.error { border-left-color: #dc3545; background: #f8d7da; }
+    .code { background: #f8f9fa; padding: 10px; border-radius: 5px; font-family: monospace; font-size: 12px; margin: 10px 0; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <div class="card-header">
+        <h3>🚀 Instalação Automática do Supabase</h3>
+        <p class="mb-0">Guia passo a passo para configurar o sistema</p>
+      </div>
+      <div class="card-body">
+        <div id="installation-steps">
+          <div class="step" id="step-1">
+            <h5>1. Verificar Configuração</h5>
+            <p>Verificando se o Supabase está configurado...</p>
+            <div id="step-1-result"></div>
+          </div>
+          
+          <div class="step" id="step-2">
+            <h5>2. Testar Conexão</h5>
+            <p>Testando ligação ao Supabase...</p>
+            <div id="step-2-result"></div>
+          </div>
+          
+          <div class="step" id="step-3">
+            <h5>3. Verificar Tabelas</h5>
+            <p>Verificando se as tabelas existem...</p>
+            <div id="step-3-result"></div>
+          </div>
+          
+          <div class="step" id="step-4">
+            <h5>4. Verificar Utilizadores</h5>
+            <p>Verificando se os utilizadores existem...</p>
+            <div id="step-4-result"></div>
+          </div>
+          
+          <div class="step" id="step-5">
+            <h5>5. Testar Autenticação</h5>
+            <p>Testando login de todos os tipos de utilizador...</p>
+            <div id="step-5-result"></div>
+          </div>
+        </div>
+        
+        <div class="mt-4">
+          <button id="start-installation" class="btn btn-primary">Iniciar Instalação</button>
+          <button id="view-sql" class="btn btn-info">Ver SQL para Executar</button>
+          <button id="test-login" class="btn btn-success">Testar Login</button>
+        </div>
+        
+        <div id="sql-content" class="mt-4" style="display: none;">
+          <h5>SQL para Executar no Supabase Dashboard:</h5>
+          <div class="code" id="sql-code"></div>
+          <p class="text-muted">Copie este SQL e execute no SQL Editor do Supabase Dashboard</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { createClient } from '@supabase/supabase-js';
+    
+    const supabaseUrl = 'https://sqyiuwnahlryimkezkym.supabase.co';
+    const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNxeWl1d25haGxyeWlta2V6a3ltIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjA5Njg4ODIsImV4cCI6MjA3NjU0NDg4Mn0.mTJVkJjXcd4SpEh7M-vVphT2Yekdji0W1XvA-xDlPw4';
+    
+    const supabase = createClient(supabaseUrl, supabaseKey);
+    
+    function updateStep(stepId, status, message) {
+      const step = document.getElementById(stepId);
+      const result = document.getElementById(stepId + '-result');
+      
+      step.className = `step ${status}`;
+      result.innerHTML = message;
+    }
+    
+    async function step1() {
+      updateStep('step-1', '', 'Verificando...');
+      
+      if (!supabaseUrl || !supabaseKey) {
+        updateStep('step-1', 'error', '❌ Configuração não encontrada');
+        return false;
+      }
+      
+      updateStep('step-1', 'completed', '✅ Configuração OK');
+      return true;
+    }
+    
+    async function step2() {
+      updateStep('step-2', '', 'Testando...');
+      
+      try {
+        const { data, error } = await supabase.from('utilizadores').select('count').limit(1);
+        if (error) {
+          updateStep('step-2', 'error', `❌ Erro de conexão: ${error.message}`);
+          return false;
+        }
+        updateStep('step-2', 'completed', '✅ Conexão OK');
+        return true;
+      } catch (error) {
+        updateStep('step-2', 'error', `❌ Erro: ${error.message}`);
+        return false;
+      }
+    }
+    
+    async function step3() {
+      updateStep('step-3', '', 'Verificando...');
+      
+      try {
+        const { data: users, error: usersError } = await supabase.from('utilizadores').select('*');
+        const { data: projects, error: projectsError } = await supabase.from('projects').select('*');
+        
+        let message = '';
+        if (usersError) {
+          message += `❌ Tabela utilizadores: ${usersError.message}<br>`;
+        } else {
+          message += `✅ Tabela utilizadores: ${users.length} registos<br>`;
+        }
+        
+        if (projectsError) {
+          message += `❌ Tabela projects: ${projectsError.message}<br>`;
+        } else {
+          message += `✅ Tabela projects: ${projects.length} registos<br>`;
+        }
+        
+        if (usersError || projectsError) {
+          updateStep('step-3', 'error', message);
+          return false;
+        } else {
+          updateStep('step-3', 'completed', message);
+          return true;
+        }
+      } catch (error) {
+        updateStep('step-3', 'error', `❌ Erro: ${error.message}`);
+        return false;
+      }
+    }
+    
+    async function step4() {
+      updateStep('step-4', '', 'Verificando...');
+      
+      try {
+        const { data: users, error } = await supabase.from('utilizadores').select('*');
+        if (error) {
+          updateStep('step-4', 'error', `❌ Erro: ${error.message}`);
+          return false;
+        }
+        
+        const requiredUsers = [
+          { email: 'professor@pap.local', role: 'professor' },
+          { email: 'aluno.inicial@pap.local', role: 'aluno_inicial' },
+          { email: 'aluno.final@pap.local', role: 'aluno_final' }
+        ];
+        
+        let message = '';
+        let allExist = true;
+        
+        requiredUsers.forEach(required => {
+          const user = users.find(u => u.email === required.email);
+          if (!user) {
+            message += `❌ ${required.email} não encontrado<br>`;
+            allExist = false;
+          } else {
+            message += `✅ ${required.email} (${user.role})<br>`;
+          }
+        });
+        
+        if (allExist) {
+          updateStep('step-4', 'completed', message);
+        } else {
+          updateStep('step-4', 'error', message);
+        }
+        
+        return allExist;
+      } catch (error) {
+        updateStep('step-4', 'error', `❌ Erro: ${error.message}`);
+        return false;
+      }
+    }
+    
+    async function step5() {
+      updateStep('step-5', '', 'Testando...');
+      
+      const tests = [
+        { email: 'professor@pap.local', password: 'prof123', role: 'professor' },
+        { email: 'aluno.inicial@pap.local', password: 'inic123', role: 'aluno_inicial' },
+        { email: 'aluno.final@pap.local', password: 'final123', role: 'aluno_final' }
+      ];
+      
+      let message = '';
+      let allPassed = true;
+      
+      for (const test of tests) {
+        try {
+          const { data, error } = await supabase.auth.signInWithPassword({
+            email: test.email,
+            password: test.password
+          });
+          
+          if (error) {
+            message += `❌ ${test.email}: ${error.message}<br>`;
+            allPassed = false;
+          } else {
+            message += `✅ ${test.email}: Login OK<br>`;
+            await supabase.auth.signOut();
+          }
+        } catch (error) {
+          message += `❌ ${test.email}: ${error.message}<br>`;
+          allPassed = false;
+        }
+      }
+      
+      if (allPassed) {
+        updateStep('step-5', 'completed', message);
+      } else {
+        updateStep('step-5', 'error', message);
+      }
+      
+      return allPassed;
+    }
+    
+    async function startInstallation() {
+      document.getElementById('start-installation').disabled = true;
+      
+      const step1Ok = await step1();
+      if (!step1Ok) return;
+      
+      const step2Ok = await step2();
+      if (!step2Ok) {
+        alert('❌ Erro de conexão. Verifique se o Supabase está configurado corretamente.');
+        return;
+      }
+      
+      const step3Ok = await step3();
+      if (!step3Ok) {
+        alert('⚠️ Algumas tabelas não existem. Execute o SQL fornecido no Supabase Dashboard.');
+        document.getElementById('view-sql').click();
+        return;
+      }
+      
+      const step4Ok = await step4();
+      if (!step4Ok) {
+        alert('⚠️ Utilizadores não encontrados. Execute o SQL fornecido no Supabase Dashboard.');
+        document.getElementById('view-sql').click();
+        return;
+      }
+      
+      const step5Ok = await step5();
+      if (!step5Ok) {
+        alert('❌ Erro na autenticação. Verifique as configurações do Supabase.');
+        return;
+      }
+      
+      alert('🎉 Instalação completa! O sistema está funcionando corretamente.');
+    }
+    
+    document.getElementById('start-installation').addEventListener('click', startInstallation);
+    
+    document.getElementById('view-sql').addEventListener('click', () => {
+      const sqlContent = document.getElementById('sql-content');
+      const sqlCode = document.getElementById('sql-code');
+      
+      sqlCode.textContent = `-- Execute este SQL no SQL Editor do Supabase Dashboard
+
+-- Criar tabela de projetos
+CREATE TABLE IF NOT EXISTS projects (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  titulo VARCHAR(150) NOT NULL,
+  tipo VARCHAR(10) NOT NULL CHECK (tipo IN ('PAP', 'FCT')),
+  ano VARCHAR(9) NOT NULL,
+  aluno VARCHAR(100) NOT NULL,
+  aluno_email VARCHAR(100),
+  aluno_curso VARCHAR(100),
+  aluno_ano_letivo VARCHAR(9),
+  area VARCHAR(100),
+  descricao TEXT,
+  relatorio_url TEXT,
+  relatorio_path VARCHAR(255),
+  nota INTEGER CHECK (nota >= 0 AND nota <= 20),
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- Criar tabela de utilizadores
+CREATE TABLE IF NOT EXISTS utilizadores (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  nome VARCHAR(100) NOT NULL,
+  email VARCHAR(100) UNIQUE NOT NULL,
+  role VARCHAR(20) DEFAULT 'aluno_inicial' CHECK (role IN ('admin', 'professor', 'aluno_inicial', 'aluno_final')),
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- Inserir utilizadores padrão
+INSERT INTO utilizadores (nome, email, role) VALUES
+('Professor/a', 'professor@pap.local', 'professor'),
+('Aluno Inicial', 'aluno.inicial@pap.local', 'aluno_inicial'),
+('Aluno Final', 'aluno.final@pap.local', 'aluno_final')
+ON CONFLICT (email) DO NOTHING;
+
+-- Inserir dados de exemplo
+INSERT INTO projects (titulo, tipo, ano, aluno, aluno_email, aluno_curso, aluno_ano_letivo, area, descricao, nota) VALUES
+('Sistema de Gestão de Biblioteca Escolar', 'PAP', '2024/2025', 'Martim Silva', 'martim@example.com', 'TGPSI', '2024/2025', 'Programação', 'Gestão de acervo, empréstimos e relatórios.', 18),
+('Portal de PAPs e FCTs', 'PAP', '2024/2025', 'Beatriz Sousa', 'beatriz@example.com', 'TGPSI', '2024/2025', 'Programação', 'Portal para consulta e pesquisa de projetos.', 17),
+('Website Institucional para ONG Local', 'FCT', '2024/2025', 'Inês Rocha', 'ines@example.com', 'TGPSI', '2023/2024', 'Web Design', 'Site institucional responsive para ONG local.', 18)
+ON CONFLICT (id) DO NOTHING;
+
+-- Configurar Row Level Security
+ALTER TABLE projects ENABLE ROW LEVEL SECURITY;
+ALTER TABLE utilizadores ENABLE ROW LEVEL SECURITY;
+
+-- Políticas de segurança
+CREATE POLICY "Todos podem ver projects" ON projects FOR SELECT USING (true);
+CREATE POLICY "Todos podem ver utilizadores" ON utilizadores FOR SELECT USING (true);`;
+      
+      sqlContent.style.display = 'block';
+    });
+    
+    document.getElementById('test-login').addEventListener('click', () => {
+      window.location.href = './teste-completo.html';
+    });
+  </script>
+</body>
+</html>
